@@ -1,8 +1,14 @@
 html, body {
   margin: 0;
   padding: 0;
+  min-width: 320px;
+  background: #FAF7F1;
+  color: #311915;
+  font-family: Arial, sans-serif;
 }
 
 canvas {
   display: block;
+  margin: 0 auto;
+  max-width: 100%;
 }
