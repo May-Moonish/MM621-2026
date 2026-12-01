@@ -100,14 +100,11 @@ function button(label, x, y, w, h, action, options = {}) {
 
 function drawNav() {
   noStroke();
-  fill(White);
+  fill(SecondaryDark);
   rect(0, 0, width, 76);
-  stroke(Border);
-  line(0, 75, width, 75);
-  noStroke();
 
   const x = max(24, contentLeft());
-  fill(PrimaryDark);
+  fill(Paper);
   textSize(28);
   textStyle(BOLD);
   text("clove", x, 47);
@@ -119,13 +116,14 @@ function drawNav() {
   const cartLabel = cart.length ? "Your bag  ·  " + cartCount() : "Your bag";
   if (width >= 390) {
     button("Browse", width - x - 222, 20, 84, 36, () => { page = "home"; }, {
-      fill: page === "home" ? Paper : White,
+      fill: Paper,
       color: PrimaryDark,
       size: 13
     });
   }
   button(cartLabel, width - x - 124, 20, 124, 36, () => { page = "cart"; }, {
-    fill: page === "cart" ? PrimaryDark : SecondaryDark,
+    fill: SecondaryLight,
+    color: PrimaryDark,
     size: 13
   });
 }
@@ -560,20 +558,20 @@ function mousePressed() {
       target.action();
       return false;
     }
-
-    function keyTyped() {
-      if (page === "review" && noteFocused && reviewNote.length < 100 && key.length === 1) {
-        reviewNote += key;
-        return false;
-      }
-    }
-
-    function keyPressed() {
-      if (page === "review" && noteFocused && keyCode === BACKSPACE) {
-        reviewNote = reviewNote.slice(0, -1);
-        return false;
-      }
-    }
   }
   return false;
+}
+
+function keyTyped() {
+  if (page === "review" && noteFocused && reviewNote.length < 100 && key.length === 1) {
+    reviewNote += key;
+    return false;
+  }
+}
+
+function keyPressed() {
+  if (page === "review" && noteFocused && keyCode === BACKSPACE) {
+    reviewNote = reviewNote.slice(0, -1);
+    return false;
+  }
 }
