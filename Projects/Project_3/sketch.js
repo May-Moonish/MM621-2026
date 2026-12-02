@@ -10,6 +10,11 @@ const Muted = "#746B66";
 const Border = "#E9E1D8";
 const Green = "#536B4E";
 
+function preload() {
+  lightClove = loadImage("assets/lightClove.png");
+  Logo = loadImage("assets/logo.png");
+}
+
 const stores = [
   { name: "Green Table Market", type: "Produce · Grocery", distance: "0.4 mi", bags: 12, price: "$5.00", art: 0 },
   { name: "Community Harvest", type: "Community pantry", distance: "0.8 mi", bags: 8, price: "$3.00", art: 1 },
@@ -33,6 +38,7 @@ let reviewNote = "";
 let noteFocused = false;
 
 function setup() {
+  // Create the canvas and set up text properties
   const appCanvas = createCanvas(windowWidth, windowHeight);
   appCanvas.elt.tabIndex = 0;
   textFont("Arial");
@@ -40,12 +46,14 @@ function setup() {
 }
 
 function draw() {
+  // Adjust canvas height if needed
   const neededHeight = getCanvasHeight();
   if (height !== neededHeight) resizeCanvas(windowWidth, neededHeight);
   background(Paper);
   clickTargets = [];
+  // Draw the navigation bar
   drawNav();
-
+// Draw the current page
   if (page === "home") drawHome();
   if (page === "store") drawStore();
   if (page === "cart") drawCart();
@@ -54,13 +62,17 @@ function draw() {
 }
 
 function windowResized() {
+  // Adjust canvas size when the window is resized
   resizeCanvas(windowWidth, getCanvasHeight());
 }
 
 function getCanvasHeight() {
+  // Calculate the height needed for the current page
   const w = min(windowWidth - 48, 1120);
+  // Calculate the number of columns and rows for the store cards based on the window width
   const cols = w < 600 ? 1 : (w < 900 ? 2 : 3);
   const rows = ceil(stores.length / cols);
+  // Calculate the height needed for the home, store, and cart pages based on their content
   const homeHeight = 100 + (w < 660 ? 190 : 205) + 36 + 62 + rows * 260 + 40;
   const storeHeight = 106 + 238 + products.length * (w < 560 ? 156 : 114) + 40;
   const cartHeight = 180 + 58 + cart.length * 82 + 20 + 60 + 150;
@@ -70,21 +82,26 @@ function getCanvasHeight() {
 }
 
 function contentWidth() {
+  // Calculate the content width based on window width, with a maximum of 1120px and minimum padding of 24px on each side
   return min(width - 48, 1120);
 }
 
 function contentLeft() {
+  // Calculate the left position of the content area to center it horizontally
   return (width - contentWidth()) / 2;
 }
 
 function addTarget(x, y, w, h, action) {
+  // Add a clickable target area for mouse interactions
   clickTargets.push({ x, y, w, h, action });
 }
 
 function button(label, x, y, w, h, action, options = {}) {
+  // Draw a button with specified label, position, size, and action. Options can include fill color, text color, text size, and corner radius.
   const fillColor = options.fill || SecondaryDark;
   const color = options.color || White;
   const radius = options.radius === undefined ? 10 : options.radius;
+  // Draw the button rectangle and label text
   noStroke();
   fill(fillColor);
   rect(x, y, w, h, radius);
@@ -99,21 +116,20 @@ function button(label, x, y, w, h, action, options = {}) {
 }
 
 function drawNav() {
+  // Draw the navigation bar at the top of the page
   noStroke();
   fill(SecondaryDark);
   rect(0, 0, width, 76);
 
+  // Draw the logo and navigation buttons
   const x = max(24, contentLeft());
-  fill(Paper);
-  textSize(28);
-  textStyle(BOLD);
-  text("clove", x, 47);
-  textStyle(NORMAL);
-  fill(PrimaryMid);
-  circle(x + 75, 38, 7);
+  image(lightClove, x, 20, 75, 25);
+  
+  image(Logo, x + 80, 15, 35, 35);
   addTarget(x, 10, 90, 56, () => { page = "home"; });
 
   const cartLabel = cart.length ? "Your bag  ·  " + cartCount() : "Your bag";
+  // Draw the "Browse" button only if the window width is at least 390px
   if (width >= 390) {
     button("Browse", width - x - 222, 20, 84, 36, () => { page = "home"; }, {
       fill: Paper,
@@ -121,6 +137,8 @@ function drawNav() {
       size: 13
     });
   }
+
+  // Draw the "Your bag" button with the current cart count
   button(cartLabel, width - x - 124, 20, 124, 36, () => { page = "cart"; }, {
     fill: SecondaryLight,
     color: PrimaryDark,
@@ -129,12 +147,14 @@ function drawNav() {
 }
 
 function drawHome() {
+  // Draw the home page with hero section and store cards
   const x = contentLeft();
   const w = contentWidth();
   const narrow = w < 660;
   const heroY = 100;
   const heroH = narrow ? 190 : 205;
 
+  // Draw the hero section with background, title, subtitle, and button
   noStroke();
   fill(PrimaryLight);
   rect(x, heroY, w, heroH, 18);
@@ -150,11 +170,13 @@ function drawHome() {
   text(w < 380 ? "Great finds, less waste." : "Great finds, lower prices, less waste.", x + 30, heroY + 150);
   button("See today's finds", x + 30, heroY + heroH - 48, 146, 36, () => openStore(stores[0]), { size: 13 });
 
+  // Draw food art illustrations on the right side of the hero section
   if (w >= 500) drawFoodArt(x + w - (narrow ? 90 : 230), heroY + heroH / 2, 0, narrow ? 92 : 176);
   if (!narrow) {
     drawFoodArt(x + w - 105, heroY + heroH / 2 + 22, 2, 110);
   }
 
+  // Draw the "Find something good" section with store cards
   const sectionY = heroY + heroH + 36;
   fill(PrimaryDark);
   textSize(22);
@@ -165,16 +187,19 @@ function drawHome() {
   textSize(13);
   text(w < 380 ? "Surplus from local shops and pantries" : "Fresh picks from local shops and community partners", x, sectionY + 44);
 
+  // Draw the store cards in a responsive grid layout
   const cardY = sectionY + 62;
   const gap = 18;
   const cols = w < 600 ? 1 : (w < 900 ? 2 : 3);
   const cardW = (w - gap * (cols - 1)) / cols;
   const cardH = 246;
+  // Loop through each store and draw its card in the appropriate position
   stores.forEach((store, i) => {
     const col = i % cols;
     const row = floor(i / cols);
     drawStoreCard(store, x + col * (cardW + gap), cardY + row * (cardH + 14), cardW, cardH);
   });
+  // If an order has been placed, display a thank you message at the bottom of the page
   if (orderPlaced) {
     fill(Green);
     textSize(13);
@@ -183,11 +208,13 @@ function drawHome() {
 }
 
 function openStore(store) {
+  // Set the selected store and navigate to the store page
   selectedStore = store;
   page = "store";
 }
 
 function drawStoreCard(store, x, y, w, h) {
+  // Draw a card for a store with its details and a button to view bags
   fill(White);
   stroke(Border);
   strokeWeight(1);
@@ -222,6 +249,7 @@ function drawStoreCard(store, x, y, w, h) {
 }
 
 function drawStore() {
+  // Draw the store page with details about the selected store and its available products
   const x = contentLeft();
   const w = contentWidth();
   const y = 106;
@@ -232,6 +260,7 @@ function drawStore() {
   textStyle(NORMAL);
   addTarget(x, y - 10, 170, 34, () => { page = "home"; });
 
+  // Draw the store details section with name, type, distance, and pickup information
   fill(PrimaryDark);
   textSize(w < 380 ? 24 : 32);
   textStyle(BOLD);
@@ -241,6 +270,7 @@ function drawStore() {
   textSize(14);
   text(selectedStore.type + "  ·  " + selectedStore.distance + " away", x, y + 86);
 
+  // Draw the pickup information section with background, title, and subtitle
   fill(SecondaryLight);
   noStroke();
   rect(x, y + 106, w, 74, 12);
@@ -258,6 +288,7 @@ function drawStore() {
   text("Today's surplus", x, y + 218);
   textStyle(NORMAL);
 
+  // Draw the list of available products with their details and "Add to bag" buttons
   const productY = y + 238;
   const compact = w < 560;
   const rowH = compact ? 146 : 104;
@@ -290,6 +321,7 @@ function drawStore() {
 }
 
 function drawCart() {
+  // Draw the cart page with the list of items in the cart and order summary
   const x = contentLeft();
   const w = contentWidth();
   fill(PrimaryDark);
@@ -301,6 +333,7 @@ function drawCart() {
   textSize(14);
   text("A little good goes a long way.", x, 151);
 
+  // Draw the cart panel with items, quantities, and order total
   const panelW = min(w, 720);
   const compact = panelW < 520;
   const y = 180;
@@ -323,6 +356,7 @@ function drawCart() {
     return;
   }
 
+  // Draw the cart items with their details, quantities, and total price
   fill(White);
   stroke(Border);
   strokeWeight(1);
@@ -337,6 +371,8 @@ function drawCart() {
   textSize(12);
   text("Pickup today · 4–6 pm", x + 20, y + 48);
 
+
+  // Draw each item in the cart with its name, price, quantity controls, and total price
   cart.forEach((entry, i) => {
     const rowY = y + 66 + i * 82;
     stroke(Border);
@@ -368,6 +404,7 @@ function drawCart() {
     }
   });
 
+  // Draw the order summary section with total price and pickup information
   const summaryY = y + 58 + cart.length * 82 + 20;
   fill(PrimaryDark);
   textStyle(BOLD);
@@ -387,6 +424,7 @@ function drawCart() {
 }
 
 function drawConfirmation() {
+  // Draw the order confirmation page with a success message and pickup details
   const x = contentLeft();
   const w = min(contentWidth(), 660);
   const y = 132;
@@ -410,6 +448,7 @@ function drawConfirmation() {
   textSize(14);
   text(w < 380 ? "Thanks for rescuing good food." : "Thanks for helping good food find a good home.", x + w / 2, y + 166);
 
+  // Draw the pickup details section with background, title, and order information
   fill(Paper);
   rect(x + 28, y + 197, w - 56, 106, 12);
   fill(PrimaryDark);
@@ -426,6 +465,7 @@ function drawConfirmation() {
 }
 
 function drawReview() {
+  // Draw the review page with rating stars, note input, and submit button
   const x = contentLeft();
   const w = min(contentWidth(), 660);
   const y = 128;
@@ -438,6 +478,7 @@ function drawReview() {
   textSize(14);
   text(w < 380 ? "Help neighbors find food they’ll love." : "Your feedback helps neighbors find food they’ll love.", x, y + 25);
 
+  // Draw the review panel with store name, order number, rating stars, note input, and submit button
   fill(White);
   stroke(Border);
   strokeWeight(1);
@@ -489,6 +530,7 @@ function drawReview() {
 }
 
 function drawFoodArt(cx, cy, kind, size) {
+  // Draw a food art illustration based on the specified kind (0, 1, or 2) at the given center coordinates (cx, cy) with the specified size
   push();
   noStroke();
   if (kind === 0) {
@@ -522,12 +564,14 @@ function drawFoodArt(cx, cy, kind, size) {
 }
 
 function addToCart(item) {
+  // Add an item to the cart. If the item already exists in the cart, increase its quantity by 1; otherwise, add it as a new entry with quantity 1.
   const existing = cart.find(entry => entry.id === item.id);
   if (existing) existing.quantity += 1;
   else cart.push({ ...item, quantity: 1 });
 }
 
 function changeQuantity(id, amount) {
+  // Change the quantity of an item in the cart by the specified amount. If the resulting quantity is less than or equal to 0, remove the item from the cart.
   const item = cart.find(entry => entry.id === id);
   if (!item) return;
   item.quantity += amount;
@@ -535,14 +579,17 @@ function changeQuantity(id, amount) {
 }
 
 function cartCount() {
+  // Calculate the total number of items in the cart by summing the quantities of all entries
   return cart.reduce((total, item) => total + item.quantity, 0);
 }
 
 function cartTotal() {
+  // Calculate the total price of items in the cart by summing the product of price and quantity for each entry
   return cart.reduce((total, item) => total + item.price * item.quantity, 0);
 }
 
 function placeOrder() {
+  // Place the order by generating a confirmation number, resetting the selected rating and review note, and navigating to the confirmation page
   confirmationNumber = "CL-" + floor(random(1000, 9999));
   selectedRating = 0;
   reviewNote = "";
@@ -551,6 +598,7 @@ function placeOrder() {
 }
 
 function mousePressed() {
+  // Check if the mouse click is within any of the defined clickable targets and execute the corresponding action if so
   for (let i = clickTargets.length - 1; i >= 0; i--) {
     const target = clickTargets[i];
     if (mouseX >= target.x && mouseX <= target.x + target.w &&
@@ -563,6 +611,7 @@ function mousePressed() {
 }
 
 function keyTyped() {
+  // Handle key input for the review note when the review page is active and the note input is focused. Limit the note length to 100 characters.
   if (page === "review" && noteFocused && reviewNote.length < 100 && key.length === 1) {
     reviewNote += key;
     return false;
@@ -570,6 +619,7 @@ function keyTyped() {
 }
 
 function keyPressed() {
+  // Handle backspace key input for the review note when the review page is active and the note input is focused. Remove the last character from the note.
   if (page === "review" && noteFocused && keyCode === BACKSPACE) {
     reviewNote = reviewNote.slice(0, -1);
     return false;
