@@ -16,9 +16,24 @@ function preload() {
 }
 
 const stores = [
-  { name: "Green Table Market", type: "Produce · Grocery", distance: "0.4 mi", bags: 12, price: "$5.00", art: 0 },
+  { name: "Green Table Market", type: "Produce · Grocery", distance: "0.4 mi", bags: 12, price: "$5.00", art: 0, dietaryTags: ["gluten-free", "wheat-free", "dairy-free", "peanut-free", "tree-nut-free", "egg-free", "soy-free", "sesame-free", "fish-free", "shellfish-free", "vegetarian", "vegan"] },
   { name: "Community Harvest", type: "Community pantry", distance: "0.8 mi", bags: 8, price: "$3.00", art: 1 },
   { name: "Sunrise Bakery", type: "Bakery · Cafe", distance: "1.2 mi", bags: 6, price: "$4.00", art: 2 }
+];
+
+const dietaryFilters = [
+  { label: "Gluten-free", tag: "gluten-free" },
+  { label: "Wheat-free", tag: "wheat-free" },
+  { label: "Dairy-free", tag: "dairy-free" },
+  { label: "Peanut-free", tag: "peanut-free" },
+  { label: "Tree nut-free", tag: "tree-nut-free" },
+  { label: "Egg-free", tag: "egg-free" },
+  { label: "Soy-free", tag: "soy-free" },
+  { label: "Sesame-free", tag: "sesame-free" },
+  { label: "Fish-free", tag: "fish-free" },
+  { label: "Shellfish-free", tag: "shellfish-free" },
+  { label: "Vegetarian", tag: "vegetarian" },
+  { label: "Vegan", tag: "vegan" }
 ];
 
 const products = [
@@ -30,8 +45,18 @@ const products = [
 let page = "home";
 let cart = [];
 let clickTargets = [];
+let searchQuery = "";
+let searchFocused = false;
+let filtersMenuOpen = false;
+let activeDietaryFilters = [];
 let selectedRating = 0;
 let selectedStore = stores[0];
+let fulfillmentMode = "pickup";
+let deliveryAddress = "";
+let deliveryAddressError = false;
+let addressFocused = false;
+let deliveryDirections = "";
+let directionsFocused = false;
 let confirmationNumber = "CL-2048";
 let orderPlaced = false;
 let reviewNote = "";
@@ -67,15 +92,13 @@ function windowResized() {
 }
 
 function getCanvasHeight() {
-  // Calculate the height needed for the current page
   const w = min(windowWidth - 48, 1120);
-  // Calculate the number of columns and rows for the store cards based on the window width
   const cols = w < 600 ? 1 : (w < 900 ? 2 : 3);
-  const rows = ceil(stores.length / cols);
-  // Calculate the height needed for the home, store, and cart pages based on their content
-  const homeHeight = 100 + (w < 660 ? 190 : 205) + 36 + 62 + rows * 260 + 40;
-  const storeHeight = 106 + 238 + products.length * (w < 560 ? 156 : 114) + 40;
-  const cartHeight = 180 + 58 + cart.length * 82 + 20 + 60 + 150;
+  const rows = ceil(filteredStores().length / cols);
+  const homeHeight = homeCardTop(w) + max(rows, 1) * 260 + 40;
+  const storeHeight = 106 + 264 + products.length * (w < 560 ? 156 : 114) + 40;
+  const cartHeaderH = fulfillmentMode === "delivery" ? 216 : 58;
+  const cartHeight = 180 + cartHeaderH + cart.length * 82 + 20 + 60 + 150;
   const pageHeight = page === "home" ? homeHeight :
     (page === "store" ? storeHeight : (page === "cart" ? cartHeight : 620));
   return max(windowHeight, pageHeight);
@@ -89,6 +112,48 @@ function contentWidth() {
 function contentLeft() {
   // Calculate the left position of the content area to center it horizontally
   return (width - contentWidth()) / 2;
+}
+
+function filterRows() {
+  return ceil(dietaryFilters.length / 2);
+}
+
+function filterButtonTop() {
+  return 152;
+}
+
+function filterMenuTop() {
+  return filterButtonTop() + 46;
+}
+
+function filterMenuHeight() {
+  return 48 + filterRows() * 34;
+}
+
+function homeNoticeTop() {
+  return filtersMenuOpen
+    ? filterMenuTop() + filterMenuHeight() + 24
+    : filterButtonTop() + 38 + 24;
+}
+
+function homeHeroTop() {
+  return homeNoticeTop() + 50;
+}
+
+function homeCardTop(w) {
+  const heroH = w < 660 ? 190 : 205;
+  return homeHeroTop() + heroH + 36 + 62;
+}
+
+function filteredStores() {
+  const query = searchQuery.trim().toLowerCase();
+  return stores.filter(store => {
+    const matchesQuery = !query ||
+      (store.name + " " + store.type).toLowerCase().includes(query);
+    const tags = store.dietaryTags || [];
+    const matchesFilters = activeDietaryFilters.every(tag => tags.includes(tag));
+    return matchesQuery && matchesFilters;
+  });
 }
 
 function addTarget(x, y, w, h, action) {
@@ -147,14 +212,111 @@ function drawNav() {
 }
 
 function drawHome() {
-  // Draw the home page with hero section and store cards
   const x = contentLeft();
   const w = contentWidth();
   const narrow = w < 660;
-  const heroY = 100;
-  const heroH = narrow ? 190 : 205;
+  const searchY = 100;
+  fill(White);
+  stroke(searchFocused ? SecondaryDark : Border);
+  strokeWeight(searchFocused ? 2 : 1);
+  rect(x, searchY, w, 42, 10);
+  noStroke();
+  fill(searchQuery ? PrimaryDark : Muted);
+  textSize(14);
+  let visibleQuery = searchQuery || "Search partners or categories";
+  while (textWidth(visibleQuery) > w - 56) visibleQuery = visibleQuery.slice(0, -1);
+  if (visibleQuery !== (searchQuery || "Search partners or categories")) visibleQuery += "…";
+  text(visibleQuery, x + 14, searchY + 26);
+  addTarget(x, searchY, w, 42, () => { searchFocused = true; });
+  if (searchQuery) {
+    fill(Muted);
+    textAlign(CENTER, CENTER);
+    textSize(18);
+    text("×", x + w - 24, searchY + 21);
+    textAlign(LEFT, BASELINE);
+    addTarget(x + w - 42, searchY, 42, 42, () => {
+      searchQuery = "";
+      searchFocused = true;
+    });
+  }
 
-  // Draw the hero section with background, title, subtitle, and button
+  const filterLabel = "Filters · " + activeDietaryFilters.length + " selected  " + (filtersMenuOpen ? "▴" : "▾");
+  button(filterLabel, x, filterButtonTop(), min(w, 240), 38, () => {
+    filtersMenuOpen = !filtersMenuOpen;
+  }, { fill: White, color: PrimaryDark, size: 13, radius: 10 });
+
+  if (filtersMenuOpen) {
+    const menuX = x;
+    const menuY = filterMenuTop();
+    const menuW = min(w, 380);
+    fill(White);
+    stroke(Border);
+    strokeWeight(1);
+    rect(menuX, menuY, menuW, filterMenuHeight(), 12);
+    noStroke();
+    fill(PrimaryDark);
+    textSize(11);
+    textStyle(BOLD);
+    text("ALLERGY & DIET OPTIONS", menuX + 14, menuY + 25);
+    textStyle(NORMAL);
+    if (activeDietaryFilters.length) {
+      fill(SecondaryDark);
+      textAlign(RIGHT, BASELINE);
+      textSize(12);
+      text("Clear", menuX + menuW - 14, menuY + 25);
+      addTarget(menuX + menuW - 58, menuY + 8, 48, 30, () => {
+        activeDietaryFilters = [];
+      });
+      textAlign(LEFT, BASELINE);
+    }
+
+    const columns = 2;
+    const cellW = (menuW - 24) / columns;
+    const listY = menuY + 42;
+    textSize(12);
+    dietaryFilters.forEach((filter, index) => {
+      const col = index % columns;
+      const row = floor(index / columns);
+      const itemX = menuX + 12 + col * cellW;
+      const itemY = listY + row * 34;
+      const selected = activeDietaryFilters.includes(filter.tag);
+      stroke(selected ? SecondaryDark : Border);
+      strokeWeight(1);
+      fill(selected ? SecondaryDark : White);
+      rect(itemX, itemY + 8, 16, 16, 3);
+      if (selected) {
+        noStroke();
+        fill(White);
+        textAlign(CENTER, CENTER);
+        textSize(12);
+        text("✓", itemX + 8, itemY + 16);
+        textAlign(LEFT, BASELINE);
+      }
+      noStroke();
+      fill(PrimaryDark);
+      textSize(12);
+      text(filter.label, itemX + 24, itemY + 21);
+      addTarget(itemX, itemY, cellW, 32, () => {
+        if (activeDietaryFilters.includes(filter.tag)) {
+          activeDietaryFilters = activeDietaryFilters.filter(tag => tag !== filter.tag);
+        } else {
+          activeDietaryFilters.push(filter.tag);
+        }
+      });
+    });
+  }
+
+  const noticeY = homeNoticeTop();
+  fill(Muted);
+  textSize(11);
+  text("Tags aren't guarantees; ask about ingredients and cross-contact.", x, noticeY);
+  const matchingStores = filteredStores();
+  fill(Muted);
+  textSize(12);
+  text(matchingStores.length + (matchingStores.length === 1 ? " partner found" : " partners found"), x, noticeY + 20);
+
+  const heroY = homeHeroTop();
+  const heroH = narrow ? 190 : 205;
   noStroke();
   fill(PrimaryLight);
   rect(x, heroY, w, heroH, 18);
@@ -170,13 +332,11 @@ function drawHome() {
   text(w < 380 ? "Great finds, less waste." : "Great finds, lower prices, less waste.", x + 30, heroY + 150);
   button("See today's finds", x + 30, heroY + heroH - 48, 146, 36, () => openStore(stores[0]), { size: 13 });
 
-  // Draw food art illustrations on the right side of the hero section
   if (w >= 500) drawFoodArt(x + w - (narrow ? 90 : 230), heroY + heroH / 2, 0, narrow ? 92 : 176);
   if (!narrow) {
     drawFoodArt(x + w - 105, heroY + heroH / 2 + 22, 2, 110);
   }
 
-  // Draw the "Find something good" section with store cards
   const sectionY = heroY + heroH + 36;
   fill(PrimaryDark);
   textSize(22);
@@ -187,18 +347,32 @@ function drawHome() {
   textSize(13);
   text(w < 380 ? "Surplus from local shops and pantries" : "Fresh picks from local shops and community partners", x, sectionY + 44);
 
-  // Draw the store cards in a responsive grid layout
+  // Draw the store cards in a responsive grid layout.
   const cardY = sectionY + 62;
   const gap = 18;
   const cols = w < 600 ? 1 : (w < 900 ? 2 : 3);
   const cardW = (w - gap * (cols - 1)) / cols;
   const cardH = 246;
-  // Loop through each store and draw its card in the appropriate position
-  stores.forEach((store, i) => {
+  matchingStores.forEach((store, i) => {
     const col = i % cols;
     const row = floor(i / cols);
     drawStoreCard(store, x + col * (cardW + gap), cardY + row * (cardH + 14), cardW, cardH);
   });
+  if (!matchingStores.length) {
+    fill(White);
+    stroke(Border);
+    strokeWeight(1);
+    rect(x, cardY, w, 104, 12);
+    noStroke();
+    fill(PrimaryDark);
+    textAlign(CENTER, CENTER);
+    textSize(15);
+    text("No partners match those options yet.", x + w / 2, cardY + 42);
+    fill(Muted);
+    textSize(12);
+    text("Try another search or clear a filter.", x + w / 2, cardY + 68);
+    textAlign(LEFT, BASELINE);
+  }
   // If an order has been placed, display a thank you message at the bottom of the page
   if (orderPlaced) {
     fill(Green);
@@ -210,7 +384,19 @@ function drawHome() {
 function openStore(store) {
   // Set the selected store and navigate to the store page
   selectedStore = store;
+  fulfillmentMode = "pickup";
+  deliveryAddress = "";
+  deliveryAddressError = false;
+  addressFocused = false;
+  deliveryDirections = "";
+  directionsFocused = false;
   page = "store";
+}
+
+function fulfillmentSummary() {
+  return fulfillmentMode === "delivery"
+    ? "Delivery arranged with partner"
+    : "Pickup today · 4–6 pm";
 }
 
 function drawStoreCard(store, x, y, w, h) {
@@ -270,26 +456,46 @@ function drawStore() {
   textSize(14);
   text(selectedStore.type + "  ·  " + selectedStore.distance + " away", x, y + 86);
 
-  // Draw the pickup information section with background, title, and subtitle
+  // Draw the fulfillment selector and its current details.
   fill(SecondaryLight);
   noStroke();
-  rect(x, y + 106, w, 74, 12);
+  rect(x, y + 106, w, 110, 12);
   fill(PrimaryDark);
-  textSize(14);
   textStyle(BOLD);
-  text("Good food, rescued daily.", x + 20, y + 136);
+  textSize(12);
+  text("HOW WOULD YOU LIKE TO RECEIVE IT?", x + 20, y + 130);
   textStyle(NORMAL);
+  const optionGap = 8;
+  const optionW = (w - 40 - optionGap) / 2;
+  button("Pickup", x + 20, y + 142, optionW, 36, () => {
+    fulfillmentMode = "pickup";
+    deliveryAddressError = false;
+  }, {
+    fill: fulfillmentMode === "pickup" ? SecondaryDark : White,
+    color: fulfillmentMode === "pickup" ? White : PrimaryDark,
+    size: 13,
+    radius: 8
+  });
+  button("Delivery", x + 20 + optionW + optionGap, y + 142, optionW, 36, () => {
+    fulfillmentMode = "delivery";
+    deliveryAddressError = false;
+  }, {
+    fill: fulfillmentMode === "delivery" ? SecondaryDark : White,
+    color: fulfillmentMode === "delivery" ? White : PrimaryDark,
+    size: 13,
+    radius: 8
+  });
   fill(Muted);
-  textSize(13);
-  text(w < 400 ? "Pickup today, 4–6 pm." : "Pick up your surprise bag today between 4–6 pm.", x + 20, y + 158);
+  textSize(12);
+  text(fulfillmentSummary(), x + 20, y + 198);
   fill(PrimaryDark);
   textSize(21);
   textStyle(BOLD);
-  text("Today's surplus", x, y + 218);
+  text("Today's surplus", x, y + 244);
   textStyle(NORMAL);
 
   // Draw the list of available products with their details and "Add to bag" buttons
-  const productY = y + 238;
+  const productY = y + 264;
   const compact = w < 560;
   const rowH = compact ? 146 : 104;
   products.forEach((item, index) => {
@@ -357,10 +563,12 @@ function drawCart() {
   }
 
   // Draw the cart items with their details, quantities, and total price
+  const isDelivery = fulfillmentMode === "delivery";
+  const cartHeaderH = isDelivery ? 216 : 58;
   fill(White);
   stroke(Border);
   strokeWeight(1);
-  rect(x, y, panelW, 58 + cart.length * 82, 14);
+  rect(x, y, panelW, cartHeaderH + cart.length * 82, 14);
   noStroke();
   fill(PrimaryDark);
   textStyle(BOLD);
@@ -369,12 +577,59 @@ function drawCart() {
   textStyle(NORMAL);
   fill(Muted);
   textSize(12);
-  text("Pickup today · 4–6 pm", x + 20, y + 48);
+  text(fulfillmentSummary(), x + 20, y + 48);
+  if (isDelivery) {
+    fill(PrimaryDark);
+    textSize(11);
+    text("DELIVERY ADDRESS", x + 20, y + 70);
+    fill(addressFocused ? White : Paper);
+    stroke(deliveryAddressError ? PrimaryMid : (addressFocused ? SecondaryDark : Border));
+    strokeWeight(deliveryAddressError || addressFocused ? 2 : 1);
+    rect(x + 20, y + 78, panelW - 40, 40, 8);
+    noStroke();
+    fill(deliveryAddress ? PrimaryDark : Muted);
+    textSize(12);
+    const addressPlaceholder = "Street address, city, ZIP";
+    let visibleAddress = deliveryAddress || addressPlaceholder;
+    while (textWidth(visibleAddress) > panelW - 64) visibleAddress = visibleAddress.slice(0, -1);
+    if (visibleAddress !== (deliveryAddress || addressPlaceholder)) visibleAddress += "…";
+    text(visibleAddress, x + 32, y + 103);
+    addTarget(x + 20, y + 78, panelW - 40, 40, () => {
+      addressFocused = true;
+      document.activeElement.blur();
+      document.querySelector("canvas").focus();
+    });
+
+    fill(deliveryAddressError ? PrimaryMid : Muted);
+    textSize(10);
+    text(deliveryAddressError ? "Enter an address to continue." : "Required for delivery.", x + 20, y + 135);
+
+    fill(PrimaryDark);
+    textSize(11);
+    text("DELIVERY DIRECTIONS (OPTIONAL)", x + 20, y + 158);
+    fill(directionsFocused ? White : Paper);
+    stroke(directionsFocused ? SecondaryDark : Border);
+    strokeWeight(directionsFocused ? 2 : 1);
+    rect(x + 20, y + 166, panelW - 40, 40, 8);
+    noStroke();
+    fill(deliveryDirections ? PrimaryDark : Muted);
+    textSize(12);
+    const directionsPlaceholder = "Apartment, gate code, or drop-off notes";
+    let visibleDirections = deliveryDirections || directionsPlaceholder;
+    while (textWidth(visibleDirections) > panelW - 64) visibleDirections = visibleDirections.slice(0, -1);
+    if (visibleDirections !== (deliveryDirections || directionsPlaceholder)) visibleDirections += "…";
+    text(visibleDirections, x + 32, y + 191);
+    addTarget(x + 20, y + 166, panelW - 40, 40, () => {
+      directionsFocused = true;
+      document.activeElement.blur();
+      document.querySelector("canvas").focus();
+    });
+  }
 
 
   // Draw each item in the cart with its name, price, quantity controls, and total price
   cart.forEach((entry, i) => {
-    const rowY = y + 66 + i * 82;
+    const rowY = y + cartHeaderH + 8 + i * 82;
     stroke(Border);
     line(x + 18, rowY, x + panelW - 18, rowY);
     noStroke();
@@ -405,7 +660,7 @@ function drawCart() {
   });
 
   // Draw the order summary section with total price and pickup information
-  const summaryY = y + 58 + cart.length * 82 + 20;
+  const summaryY = y + cartHeaderH + cart.length * 82 + 20;
   fill(PrimaryDark);
   textStyle(BOLD);
   textSize(16);
@@ -415,11 +670,11 @@ function drawCart() {
   fill(Muted);
   textSize(12);
   text("No extra fees. Just rescued food.", x + 2, summaryY + 40);
-  button("Continue to pickup", x, summaryY + 60, panelW, 46, () => placeOrder(), { size: 14 });
+  button(fulfillmentMode === "delivery" ? "Continue with delivery" : "Continue to pickup", x, summaryY + 60, panelW, 46, () => placeOrder(), { size: 14 });
   fill(Muted);
   textAlign(CENTER, CENTER);
   textSize(11);
-  text("Local pickup · 4–6 pm today", x + panelW / 2, summaryY + 124);
+  text(fulfillmentMode === "delivery" ? "Delivery details coordinated with partner" : "Local pickup · 4–6 pm today", x + panelW / 2, summaryY + 124);
   textAlign(LEFT, BASELINE);
 }
 
@@ -428,10 +683,14 @@ function drawConfirmation() {
   const x = contentLeft();
   const w = min(contentWidth(), 660);
   const y = 132;
+  const isDelivery = fulfillmentMode === "delivery";
+  const hasDeliveryDirections = fulfillmentMode === "delivery" && deliveryDirections.trim();
+  const detailsPanelH = isDelivery ? (hasDeliveryDirections ? 168 : 144) : 106;
+  const confirmationH = isDelivery ? (hasDeliveryDirections ? 456 : 432) : 400;
   fill(White);
   stroke(Border);
   strokeWeight(1);
-  rect(x, y, w, 400, 18);
+  rect(x, y, w, confirmationH, 18);
   noStroke();
   fill("#E8F0E9");
   circle(x + w / 2, y + 74, 64);
@@ -448,20 +707,44 @@ function drawConfirmation() {
   textSize(14);
   text(w < 380 ? "Thanks for rescuing good food." : "Thanks for helping good food find a good home.", x + w / 2, y + 166);
 
-  // Draw the pickup details section with background, title, and order information
+  // Draw the fulfillment details section with background, title, and order information.
   fill(Paper);
-  rect(x + 28, y + 197, w - 56, 106, 12);
+  rect(x + 28, y + 197, w - 56, detailsPanelH, 12);
   fill(PrimaryDark);
   textAlign(LEFT, BASELINE);
   textStyle(BOLD);
   textSize(13);
-  text("PICKUP DETAILS", x + 46, y + 224);
+  text("ORDER DETAILS", x + 46, y + 224);
   textStyle(NORMAL);
   fill(Muted);
+  textSize(isDelivery || w < 380 ? 11 : 13);
+  text(isDelivery
+    ? "Delivery  ·  " + selectedStore.name
+    : selectedStore.name + (w < 380 ? "  ·  4–6 pm" : "  ·  Today, 4–6 pm"), x + 46, y + 249);
+  let orderDetailsY = y + (isDelivery ? 297 : 273);
+  let reviewButtonY = y + (isDelivery ? 358 : 324);
+  if (isDelivery) {
+    fill(Muted);
+    textSize(11);
+    let addressLabel = "Address: " + deliveryAddress;
+    while (textWidth(addressLabel) > w - 92) addressLabel = addressLabel.slice(0, -1);
+    if (addressLabel !== "Address: " + deliveryAddress) addressLabel += "…";
+    text(addressLabel, x + 46, y + 273);
+  }
+  if (hasDeliveryDirections) {
+    fill(Muted);
+    textSize(11);
+    let directionsLabel = "Directions: " + deliveryDirections;
+    while (textWidth(directionsLabel) > w - 92) directionsLabel = directionsLabel.slice(0, -1);
+    if (directionsLabel !== "Directions: " + deliveryDirections) directionsLabel += "…";
+    text(directionsLabel, x + 46, y + 297);
+    orderDetailsY = y + 321;
+    reviewButtonY = y + 382;
+  }
+  fill(Muted);
   textSize(w < 380 ? 11 : 13);
-  text(selectedStore.name + (w < 380 ? "  ·  4–6 pm" : "  ·  Today, 4–6 pm"), x + 46, y + 249);
-  text("Order " + confirmationNumber + "  ·  " + cartCount() + " item(s)", x + 46, y + 273);
-  button("Review your order", x + 28, y + 324, w - 56, 46, () => { page = "review"; }, { size: 14 });
+  text("Order " + confirmationNumber + "  ·  " + cartCount() + " item(s)", x + 46, orderDetailsY);
+  button("Review your order", x + 28, reviewButtonY, w - 56, 46, () => { page = "review"; }, { size: 14 });
 }
 
 function drawReview() {
@@ -589,6 +872,13 @@ function cartTotal() {
 }
 
 function placeOrder() {
+  if (fulfillmentMode === "delivery" && !deliveryAddress.trim()) {
+    deliveryAddressError = true;
+    addressFocused = true;
+    document.activeElement.blur();
+    document.querySelector("canvas").focus();
+    return;
+  }
   // Place the order by generating a confirmation number, resetting the selected rating and review note, and navigating to the confirmation page
   confirmationNumber = "CL-" + floor(random(1000, 9999));
   selectedRating = 0;
@@ -599,6 +889,19 @@ function placeOrder() {
 
 function mousePressed() {
   // Check if the mouse click is within any of the defined clickable targets and execute the corresponding action if so
+  searchFocused = false;
+  addressFocused = false;
+  directionsFocused = false;
+  if (page === "home" && filtersMenuOpen) {
+    const x = contentLeft();
+    const w = contentWidth();
+    const inFilterButton = mouseX >= x && mouseX <= x + min(w, 240) &&
+      mouseY >= filterButtonTop() && mouseY <= filterButtonTop() + 38;
+    const menuW = min(w, 380);
+    const inFilterMenu = mouseX >= x && mouseX <= x + menuW &&
+      mouseY >= filterMenuTop() && mouseY <= filterMenuTop() + filterMenuHeight();
+    if (!inFilterButton && !inFilterMenu) filtersMenuOpen = false;
+  }
   for (let i = clickTargets.length - 1; i >= 0; i--) {
     const target = clickTargets[i];
     if (mouseX >= target.x && mouseX <= target.x + target.w &&
@@ -611,6 +914,21 @@ function mousePressed() {
 }
 
 function keyTyped() {
+  if (page === "cart" && fulfillmentMode === "delivery" && addressFocused &&
+      key.length === 1 && deliveryAddress.length < 160) {
+    deliveryAddress += key;
+    deliveryAddressError = false;
+    return false;
+  }
+  if (page === "cart" && fulfillmentMode === "delivery" && directionsFocused &&
+      key.length === 1 && deliveryDirections.length < 160) {
+    deliveryDirections += key;
+    return false;
+  }
+  if (page === "home" && searchFocused && key.length === 1 && searchQuery.length < 80) {
+    searchQuery += key;
+    return false;
+  }
   // Handle key input for the review note when the review page is active and the note input is focused. Limit the note length to 100 characters.
   if (page === "review" && noteFocused && reviewNote.length < 100 && key.length === 1) {
     reviewNote += key;
@@ -619,6 +937,36 @@ function keyTyped() {
 }
 
 function keyPressed() {
+  if (page === "cart" && addressFocused) {
+    if (keyCode === BACKSPACE) {
+      deliveryAddress = deliveryAddress.slice(0, -1);
+      return false;
+    }
+    if (keyCode === ENTER || keyCode === ESCAPE) {
+      addressFocused = false;
+      return false;
+    }
+  }
+  if (page === "cart" && directionsFocused) {
+    if (keyCode === BACKSPACE) {
+      deliveryDirections = deliveryDirections.slice(0, -1);
+      return false;
+    }
+    if (keyCode === ENTER || keyCode === ESCAPE) {
+      directionsFocused = false;
+      return false;
+    }
+  }
+  if (page === "home" && searchFocused) {
+    if (keyCode === BACKSPACE) {
+      searchQuery = searchQuery.slice(0, -1);
+      return false;
+    }
+    if (keyCode === ENTER || keyCode === ESCAPE) {
+      searchFocused = false;
+      return false;
+    }
+  }
   // Handle backspace key input for the review note when the review page is active and the note input is focused. Remove the last character from the note.
   if (page === "review" && noteFocused && keyCode === BACKSPACE) {
     reviewNote = reviewNote.slice(0, -1);
