@@ -12,7 +12,7 @@ const Green = "#536B4E";
 
 function preload() {
   lightClove = loadImage("assets/lightClove.png");
-  Logo = loadImage("assets/logo.png");
+  Logo = loadImage("assets/Logo.png");
 }
 
 const stores = [
