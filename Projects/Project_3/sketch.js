@@ -115,37 +115,45 @@ function contentLeft() {
 }
 
 function filterRows() {
+  // Calculate the number of rows needed for the filter buttons, assuming 2 buttons per row
   return ceil(dietaryFilters.length / 2);
 }
 
 function filterButtonTop() {
+  // Calculate the top position of the filter buttons
   return 152;
 }
 
 function filterMenuTop() {
+  // Calculate the top position of the filter menu
   return filterButtonTop() + 46;
 }
 
 function filterMenuHeight() {
+  // Calculate the height of the filter menu
   return 48 + filterRows() * 34;
 }
 
 function homeNoticeTop() {
+  // Calculate the top position of the home notice
   return filtersMenuOpen
     ? filterMenuTop() + filterMenuHeight() + 24
     : filterButtonTop() + 38 + 24;
 }
 
+  // Calculate the top position of the home hero section
 function homeHeroTop() {
   return homeNoticeTop() + 50;
 }
 
 function homeCardTop(w) {
+  // Calculate the top position of the home card section
   const heroH = w < 660 ? 190 : 205;
   return homeHeroTop() + heroH + 36 + 62;
 }
 
 function filteredStores() {
+  // Filter the stores based on the search query and active dietary filters
   const query = searchQuery.trim().toLowerCase();
   return stores.filter(store => {
     const matchesQuery = !query ||
@@ -212,6 +220,7 @@ function drawNav() {
 }
 
 function drawHome() {
+  // Draw the home page content, including the search bar, filter buttons, and store listings
   const x = contentLeft();
   const w = contentWidth();
   const narrow = w < 660;
@@ -394,6 +403,7 @@ function openStore(store) {
 }
 
 function fulfillmentSummary() {
+  // Return a summary of the current fulfillment mode
   return fulfillmentMode === "delivery"
     ? "Delivery arranged with partner"
     : "Pickup today · 4–6 pm";
@@ -872,6 +882,8 @@ function cartTotal() {
 }
 
 function placeOrder() {
+  // Validate the delivery address if the fulfillment mode is "delivery"
+  // If the address is empty, set an error flag and focus the address input field
   if (fulfillmentMode === "delivery" && !deliveryAddress.trim()) {
     deliveryAddressError = true;
     addressFocused = true;
@@ -914,6 +926,7 @@ function mousePressed() {
 }
 
 function keyTyped() {
+  // Handle key input for the cart, home, and review pages, including the delivery address, delivery directions, search query, and review note
   if (page === "cart" && fulfillmentMode === "delivery" && addressFocused &&
       key.length === 1 && deliveryAddress.length < 160) {
     deliveryAddress += key;
@@ -937,6 +950,7 @@ function keyTyped() {
 }
 
 function keyPressed() {
+  // Handle key presses for the cart, home, and review pages, including backspace, enter, and escape keys
   if (page === "cart" && addressFocused) {
     if (keyCode === BACKSPACE) {
       deliveryAddress = deliveryAddress.slice(0, -1);
